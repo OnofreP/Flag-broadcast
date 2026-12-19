@@ -93,7 +93,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   setState(() => _seleccion = indice);
                 },
 
-                labelType: NavigationRailLabelType.all,
+                labelType: NavigationRailLabelType.selected,
 
                 destinations: List.generate(
                   _nombres.length,

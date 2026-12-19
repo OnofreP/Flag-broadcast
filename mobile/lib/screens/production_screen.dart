@@ -6,6 +6,7 @@ import '../core/theme/app_theme.dart';
 import '../models/estado_obs.dart';
 import '../models/camara.dart';
 import '../services/obs_service.dart';
+import '../widgets/marcador_panel.dart';
 
 class ProductionScreen extends StatefulWidget {
   const ProductionScreen({super.key});
@@ -114,12 +115,57 @@ class _ProductionScreenState extends State<ProductionScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final horizontal = constraints.maxWidth >= 720;
+
+        if (horizontal) {
+          return Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  flex: 5,
+                  child: SingleChildScrollView(child: _panelCamaras()),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  flex: 5,
+                  child: SingleChildScrollView(child: MarcadorPanel()),
+                ),
+              ],
+            ),
+          );
+        }
+
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _panelCamaras(),
+              const SizedBox(height: 16),
+              const MarcadorPanel(),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  // Panel encargado del control de las camaras.
+  Widget _panelCamaras() {
     final conectado = _estado?.conectado ?? false;
     final camaras = _estado?.camaras ?? <Camara>[];
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppTheme.panel,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppTheme.borde),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
 

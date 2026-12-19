@@ -1,0 +1,266 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../core/theme/app_theme.dart';
+import '../models/estado_partido.dart';
+import '../services/partido_service.dart';
+
+class MarcadorPanel extends StatefulWidget {
+  const MarcadorPanel({super.key});
+
+  @override
+  State<MarcadorPanel> createState() => _MarcadorPanelState();
+}
+
+class _MarcadorPanelState extends State<MarcadorPanel> {
+  final PartidoService _servicio = PartidoService();
+
+  EstadoPartido? _estado;
+  Timer? _temporizador;
+
+  bool _consultando = false;
+  bool _operando = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _actualizar();
+
+    _temporizador = Timer.periodic(
+      const Duration(seconds: 2),
+      (_) => _actualizar(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _temporizador?.cancel();
+    super.dispose();
+  }
+
+  // Consultamos los puntos reales del servidor.
+  Future<void> _actualizar() async {
+    if (!mounted || _consultando || _operando) return;
+
+    setState(() => _consultando = true);
+
+    try {
+      final estado = await _servicio.obtenerEstado();
+
+      if (!mounted) return;
+
+      setState(() {
+        _estado = estado;
+        _error = null;
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _error = 'No se pudo actualizar el marcador: $error';
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _consultando = false);
+      }
+    }
+  }
+
+  // Evitamos ejecutar varias anotaciones al mismo tiempo.
+  Future<void> _operacion(Future<EstadoPartido> Function() ejecutar) async {
+    if (!mounted || _operando || _consultando) return;
+
+    setState(() {
+      _operando = true;
+      _error = null;
+    });
+
+    try {
+      final estado = await ejecutar();
+
+      if (!mounted) return;
+
+      setState(() {
+        _estado = estado;
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _error = 'Operacion no confirmada. Verifica el marcador: $error';
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _operando = false;
+        });
+
+        await _actualizar();
+      }
+    }
+  }
+
+  Future<void> _anotar(String equipo, String tipo) async {
+    await _operacion(
+      () => _servicio.registrarAnotacion(equipo: equipo, tipo: tipo),
+    );
+  }
+
+  bool get _habilitado =>
+      _estado != null && !_operando && !_consultando && _error == null;
+
+  Widget _botonAnotacion(String equipo, String tipo, String texto) {
+    return SizedBox(
+      width: double.infinity,
+      child: OutlinedButton(
+        onPressed: _habilitado ? () => _anotar(equipo, tipo) : null,
+        child: Text(texto),
+      ),
+    );
+  }
+
+  Widget _equipo({
+    required String equipo,
+    required String nombre,
+    required int? puntos,
+    required Color color,
+  }) {
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Column(
+              children: [
+                Text(
+                  nombre,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                Text(
+                  puntos?.toString().padLeft(2, '0') ?? '--',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 48,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          _botonAnotacion(equipo, 'touchdown', 'TD +6'),
+          _botonAnotacion(equipo, 'conversion_1', 'EXTRA +1'),
+          _botonAnotacion(equipo, 'conversion_2', 'EXTRA +2'),
+          _botonAnotacion(equipo, 'safety', 'SAFETY +2'),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppTheme.panel,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppTheme.borde),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.emoji_events_outlined),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'MARCADOR EN VIVO',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+              ),
+              IconButton(
+                onPressed: _operando ? null : _actualizar,
+                icon: const Icon(Icons.refresh),
+                tooltip: 'Actualizar marcador',
+              ),
+            ],
+          ),
+          if (_operando) const LinearProgressIndicator(),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.all(8),
+              child: Text(
+                _error!,
+                style: const TextStyle(color: AppTheme.advertencia),
+              ),
+            ),
+          const SizedBox(height: 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _equipo(
+                equipo: 'local',
+                nombre: 'LOCAL',
+                puntos: _estado?.local,
+                color: const Color(0xFF174A91),
+              ),
+              const SizedBox(width: 8),
+              _equipo(
+                equipo: 'visitante',
+                nombre: 'VISITANTE',
+                puntos: _estado?.visitante,
+                color: const Color(0xFFAC3041),
+              ),
+            ],
+          ),
+          const Divider(height: 24),
+          const Text(
+            'ULTIMAS ANOTACIONES',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 8),
+          if (_estado == null)
+            const Text('Esperando datos del servidor...')
+          else if (_estado!.eventos.isEmpty)
+            const Text('Todavia no hay anotaciones.')
+          else
+            ..._estado!.eventos
+                .take(5)
+                .map(
+                  (evento) => ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(evento.nombre),
+                    subtitle: Text(
+                      '${evento.equipo.toUpperCase()} - ${evento.motivo}',
+                    ),
+                    trailing: Text(
+                      evento.puntos > 0
+                          ? '+${evento.puntos}'
+                          : '${evento.puntos}',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: evento.puntos >= 0
+                            ? AppTheme.conectado
+                            : AppTheme.alAire,
+                      ),
+                    ),
+                  ),
+                ),
+        ],
+      ),
+    );
+  }
+}
