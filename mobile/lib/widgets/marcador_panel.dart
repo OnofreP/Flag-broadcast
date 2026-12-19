@@ -7,6 +7,7 @@ import '../models/estado_partido.dart';
 import '../services/partido_service.dart';
 import '../models/evento_partido.dart';
 import 'dialogo_ajuste.dart';
+import '../screens/historial_screen.dart';
 
 class MarcadorPanel extends StatefulWidget {
   const MarcadorPanel({super.key});
@@ -295,6 +296,20 @@ class _MarcadorPanelState extends State<MarcadorPanel> {
                 color: const Color(0xFFAC3041),
               ),
             ],
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: _estado == null || _operando
+                ? null
+                : () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const HistorialScreen(),
+                      ),
+                    );
+                  },
+            icon: const Icon(Icons.history),
+            label: const Text('Ver historial'),
           ),
           const Divider(height: 24),
           const Text(
