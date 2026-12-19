@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import '../core/theme/app_theme.dart';
 import '../models/estado_partido.dart';
 import '../services/partido_service.dart';
+import '../models/evento_partido.dart';
+import 'dialogo_ajuste.dart';
 
 class MarcadorPanel extends StatefulWidget {
   const MarcadorPanel({super.key});
@@ -71,7 +73,25 @@ class _MarcadorPanelState extends State<MarcadorPanel> {
 
   // Evitamos ejecutar varias anotaciones al mismo tiempo.
   Future<void> _operacion(Future<EstadoPartido> Function() ejecutar) async {
-    if (!mounted || _operando || _consultando) return;
+    if (!mounted || _operando) return;
+
+    if (_consultando) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'El marcador se esta actualizando. Intenta nuevamente.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    if (_estado == null || _error != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Verifica la conexion con el servidor.')),
+      );
+      return;
+    }
 
     setState(() {
       _operando = true;
@@ -106,6 +126,51 @@ class _MarcadorPanelState extends State<MarcadorPanel> {
   Future<void> _anotar(String equipo, String tipo) async {
     await _operacion(
       () => _servicio.registrarAnotacion(equipo: equipo, tipo: tipo),
+    );
+  }
+
+  // Anulamos una anotacion sin eliminar el historial.
+  Future<void> _anular(EventoPartido evento) async {
+    if (!_habilitado) return;
+
+    final datos = await showDialog<DatosAjuste>(
+      context: context,
+      builder: (_) => DialogoAjuste(
+        titulo: 'Anular anotacion',
+        descripcion: 'Se revertira ${evento.nombre} de ${evento.equipo}.',
+      ),
+    );
+
+    if (!mounted || datos == null) return;
+
+    await _operacion(
+      () => _servicio.anularAnotacion(id: evento.id, motivo: datos.motivo),
+    );
+  }
+
+  // Establecemos el puntaje correcto de un equipo.
+  Future<void> _corregir(String equipo) async {
+    if (!_habilitado) return;
+
+    final puntos = _estado!.puntosEquipo(equipo);
+
+    final datos = await showDialog<DatosAjuste>(
+      context: context,
+      builder: (_) => DialogoAjuste(
+        titulo: 'Corregir marcador',
+        descripcion: 'Ajustar puntaje del equipo $equipo.',
+        puntosActuales: puntos,
+      ),
+    );
+
+    if (!mounted || datos == null) return;
+
+    await _operacion(
+      () => _servicio.corregirMarcador(
+        equipo: equipo,
+        puntos: datos.puntos!,
+        motivo: datos.motivo,
+      ),
     );
   }
 
@@ -163,6 +228,12 @@ class _MarcadorPanelState extends State<MarcadorPanel> {
           _botonAnotacion(equipo, 'conversion_1', 'EXTRA +1'),
           _botonAnotacion(equipo, 'conversion_2', 'EXTRA +2'),
           _botonAnotacion(equipo, 'safety', 'SAFETY +2'),
+          const SizedBox(height: 4),
+          TextButton.icon(
+            onPressed: _habilitado ? () => _corregir(equipo) : null,
+            icon: const Icon(Icons.edit_outlined, size: 18),
+            label: const Text('Corregir'),
+          ),
         ],
       ),
     );
@@ -242,7 +313,17 @@ class _MarcadorPanelState extends State<MarcadorPanel> {
                   (evento) => ListTile(
                     dense: true,
                     contentPadding: EdgeInsets.zero,
-                    title: Text(evento.nombre),
+                    title: Text(
+                      _estado!.estaAnulado(evento.id)
+                          ? '${evento.nombre} (ANULADO)'
+                          : evento.nombre,
+                    ),
+                    onTap:
+                        _habilitado &&
+                            evento.esAnotacion &&
+                            !_estado!.estaAnulado(evento.id)
+                        ? () => _anular(evento)
+                        : null,
                     subtitle: Text(
                       '${evento.equipo.toUpperCase()} - ${evento.motivo}',
                     ),
