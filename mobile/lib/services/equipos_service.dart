@@ -2,6 +2,7 @@ import '../core/network/api_client.dart';
 import '../models/equipo.dart';
 import '../models/equipo_datos.dart';
 import '../models/jugador.dart';
+import '../models/jugador_datos.dart';
 
 // Comunicacion con el modulo de equipos.
 class EquiposService {
@@ -33,5 +34,33 @@ class EquiposService {
     return (respuesta as List<dynamic>)
         .map((jugador) => Jugador.fromJson(jugador as Map<String, dynamic>))
         .toList();
+  }
+
+  // Registramos un jugador dentro de su equipo.
+  Future<void> registrarJugador(int equipoId, JugadorDatos datos) async {
+    await _api.post('/api/equipos/$equipoId/jugadores', datos.toJson());
+  }
+
+  // Actualizamos los datos del jugador.
+  Future<void> actualizarJugador(
+    int equipoId,
+    int jugadorId,
+    JugadorDatos datos,
+  ) async {
+    await _api.put(
+      '/api/equipos/$equipoId/jugadores/$jugadorId',
+      datos.toJson(),
+    );
+  }
+
+  // Cambiamos su estado sin eliminar el registro.
+  Future<void> cambiarEstadoJugador(
+    int equipoId,
+    int jugadorId,
+    bool activo,
+  ) async {
+    await _api.patch('/api/equipos/$equipoId/jugadores/$jugadorId/estado', {
+      'activo': activo,
+    });
   }
 }

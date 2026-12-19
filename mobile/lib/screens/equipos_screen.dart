@@ -5,6 +5,7 @@ import '../core/utils/colores.dart';
 import '../models/equipo.dart';
 import '../services/equipos_service.dart';
 import 'equipo_form_screen.dart';
+import 'jugadores_screen.dart';
 
 class EquiposScreen extends StatefulWidget {
   const EquiposScreen({super.key});
@@ -75,6 +76,14 @@ class _EquiposScreenState extends State<EquiposScreen> {
     await _consultar();
   }
 
+  Future<void> _abrirJugadores(Equipo equipo) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => JugadoresScreen(equipo: equipo)),
+    );
+
+    if (mounted) await _consultar();
+  }
+
   Widget _tarjeta(Equipo equipo) {
     final primario = colorDesdeHex(equipo.colorPrimario);
     final secundario = colorDesdeHex(equipo.colorSecundario);
@@ -142,6 +151,12 @@ class _EquiposScreenState extends State<EquiposScreen> {
             ],
           ),
           const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: _cargando ? null : () => _abrirJugadores(equipo),
+            icon: const Icon(Icons.groups_outlined),
+            label: const Text('Ver jugadores'),
+          ),
+          const SizedBox(height: 8),
           OutlinedButton.icon(
             onPressed: () => _abrirFormulario(equipo),
             icon: const Icon(Icons.edit_outlined),
