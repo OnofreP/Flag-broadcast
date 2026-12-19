@@ -69,4 +69,34 @@ class ApiClient {
 
     throw ApiException(mensaje);
   }
+
+  // Actualizamos los datos completos de un registro.
+  Future<dynamic> put(String ruta, Map<String, dynamic> datos) async {
+    final uri = await _crearUri(ruta);
+
+    final respuesta = await http
+        .put(
+          uri,
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode(datos),
+        )
+        .timeout(const Duration(seconds: 5));
+
+    return _procesarRespuesta(respuesta);
+  }
+
+  // Actualizamos solamente una parte del registro.
+  Future<dynamic> patch(String ruta, Map<String, dynamic> datos) async {
+    final uri = await _crearUri(ruta);
+
+    final respuesta = await http
+        .patch(
+          uri,
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode(datos),
+        )
+        .timeout(const Duration(seconds: 5));
+
+    return _procesarRespuesta(respuesta);
+  }
 }
