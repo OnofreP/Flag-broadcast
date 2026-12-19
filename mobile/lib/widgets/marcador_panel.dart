@@ -1,3 +1,5 @@
+import '../core/utils/colores.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -284,16 +286,22 @@ class _MarcadorPanelState extends State<MarcadorPanel> {
             children: [
               _equipo(
                 equipo: 'local',
-                nombre: 'LOCAL',
+                nombre: _estado?.partido?.local.nombre.toUpperCase() ?? 'LOCAL',
                 puntos: _estado?.local,
-                color: const Color(0xFF174A91),
+                color: colorDesdeHex(
+                  _estado?.partido?.local.colorPrimario ?? '#174A91',
+                ),
               ),
               const SizedBox(width: 8),
               _equipo(
                 equipo: 'visitante',
-                nombre: 'VISITANTE',
+                nombre:
+                    _estado?.partido?.visitante.nombre.toUpperCase() ??
+                    'VISITANTE',
                 puntos: _estado?.visitante,
-                color: const Color(0xFFAC3041),
+                color: colorDesdeHex(
+                  _estado?.partido?.visitante.colorPrimario ?? '#AC3041',
+                ),
               ),
             ],
           ),
@@ -340,7 +348,7 @@ class _MarcadorPanelState extends State<MarcadorPanel> {
                         ? () => _anular(evento)
                         : null,
                     subtitle: Text(
-                      '${evento.equipo.toUpperCase()} - ${evento.motivo}',
+                      '${_estado!.nombreEquipo(evento.equipo).toUpperCase()} - ${evento.motivo}',
                     ),
                     trailing: Text(
                       evento.puntos > 0

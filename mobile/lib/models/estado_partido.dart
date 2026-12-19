@@ -1,48 +1,76 @@
 import 'evento_partido.dart';
+import 'partido_activo.dart';
 
-// Estado actual del encuentro.
+// Estado completo del marcador deportivo.
 class EstadoPartido {
   final int local;
   final int visitante;
+
+  final PartidoActivo? partido;
+
   final List<EventoPartido> eventos;
+  final Set<int> eventosAnulados;
 
   const EstadoPartido({
     required this.local,
     required this.visitante,
     required this.eventos,
+    this.partido,
+    this.eventosAnulados = const {},
   });
 
   factory EstadoPartido.fromJson(Map<String, dynamic> json) {
     final marcador = json['marcador'] as Map<String, dynamic>;
 
-    final eventos = (json['eventos'] as List<dynamic>)
-        .map((evento) => EventoPartido.fromJson(evento as Map<String, dynamic>))
-        .toList();
+    final datosPartido = json['partido'];
 
     return EstadoPartido(
       local: marcador['local'] as int,
       visitante: marcador['visitante'] as int,
-      eventos: eventos,
+
+      partido: datosPartido == null
+          ? null
+          : PartidoActivo.fromJson(datosPartido as Map<String, dynamic>),
+
+      eventos: (json['eventos'] as List<dynamic>)
+          .map(
+            (evento) => EventoPartido.fromJson(evento as Map<String, dynamic>),
+          )
+          .toList(),
+
+      eventosAnulados: (json['eventos_anulados'] as List<dynamic>? ?? [])
+          .map((id) => id as int)
+          .toSet(),
     );
   }
 
-  // Consultamos si una anotacion ya fue anulada.
+  // Verificamos si una anotacion fue anulada.
   bool estaAnulado(int id) {
-    return eventos.any(
-      (evento) => evento.tipo == 'anulacion' && evento.referencia == id,
-    );
+    return eventosAnulados.contains(id) ||
+        eventos.any(
+          (evento) => evento.tipo == 'anulacion' && evento.referencia == id,
+        );
   }
 
-  // Obtenemos los puntos de un equipo.
   int puntosEquipo(String equipo) {
-    if (equipo == 'local') {
-      return local;
+    switch (equipo) {
+      case 'local':
+        return local;
+
+      case 'visitante':
+        return visitante;
+
+      default:
+        throw ArgumentError('Equipo invalido: $equipo');
+    }
+  }
+
+  // Obtenemos el nombre real del equipo.
+  String nombreEquipo(String equipo) {
+    if (partido != null) {
+      return partido!.obtenerEquipo(equipo).nombre;
     }
 
-    if (equipo == 'visitante') {
-      return visitante;
-    }
-
-    throw ArgumentError('Equipo no valido');
+    return equipo.toUpperCase();
   }
 }
