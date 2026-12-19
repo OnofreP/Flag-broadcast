@@ -1,0 +1,87 @@
+name: Flag Broadcast - Android CI
+
+# Ejecutamos las pruebas cuando se actualiza el repositorio.
+on:
+  push:
+    branches: [main]
+
+  pull_request:
+    branches: [main]
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Pruebas y compilacion APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    defaults:
+      run:
+        working-directory: mobile
+
+    steps:
+      # Descargamos nuestro repositorio.
+      - name: Obtener codigo
+        uses: actions/checkout@v4
+
+      # Preparamos Java para Android.
+      - name: Configurar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # Ocupamos la misma version de Flutter del proyecto.
+      - name: Configurar Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+          cache: true
+
+      - name: Verificar Flutter
+        run: flutter --version
+
+      - name: Instalar dependencias
+        run: flutter pub get
+
+      - name: Verificar formato
+        run: dart format --output=none --set-exit-if-changed lib test
+
+      - name: Analizar codigo
+        run: flutter analyze
+
+      - name: Ejecutar pruebas
+        run: flutter test --coverage
+
+      - name: Compilar APK
+        run: flutter build apk --debug
+
+      - name: Preparar APK
+        run: |
+          mkdir -p artifacts
+          cp build/app/outputs/flutter-apk/app-debug.apk \
+             artifacts/Flag-Broadcast-${GITHUB_SHA:0:7}.apk
+
+      - name: Publicar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Flag-Broadcast-Android
+          path: mobile/artifacts/*.apk
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Publicar cobertura
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cobertura-de-pruebas
+          path: mobile/coverage/lcov.info
+          retention-days: 30
